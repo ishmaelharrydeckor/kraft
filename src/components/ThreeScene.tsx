@@ -64,15 +64,14 @@ function GlassTorus() {
         <torusGeometry args={[1.1, 0.35, 32, 64]} />
         <meshPhysicalMaterial
           color="#a5f3fc"
-          emissive="#0044cc"
-          emissiveIntensity={0.2}
-          roughness={0.05}
-          metalness={0.05}
+          emissive="#002288"
+          emissiveIntensity={0.3}
+          roughness={0.1}
+          metalness={0.1}
           clearcoat={1.0}
           clearcoatRoughness={0.05}
-          transmission={0.9}
-          thickness={1.2}
-          ior={1.5}
+          transparent={true}
+          opacity={0.4}
         />
       </mesh>
 
