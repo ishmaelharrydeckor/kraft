@@ -1,0 +1,126 @@
+"use client";
+
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+
+function GlassTorus() {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const wireframeRef = useRef<THREE.Mesh>(null);
+  const mouseRef = useRef({ x: 0, y: 0 });
+  const targetRotation = useRef({ x: 0, y: 0 });
+  const { width } = useThree().viewport;
+
+  // Responsive layout: offset right on desktop, center on mobile
+  const isMobile = width < 7;
+  const position: [number, number, number] = isMobile ? [0, -1.2, 0] : [1.4, 0, 0];
+  const scale = isMobile ? 0.95 : 1.35;
+
+  useEffect(() => {
+    const handleMouseMove = (event: MouseEvent) => {
+      mouseRef.current = {
+        x: (event.clientX / window.innerWidth) * 2 - 1,
+        y: -(event.clientY / window.innerHeight) * 2 + 1,
+      };
+    };
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+    };
+  }, []);
+
+  useFrame((state) => {
+    if (!meshRef.current || !wireframeRef.current) return;
+
+    const time = state.clock.getElapsedTime();
+    const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
+
+    // Gentle floating translation (Y-axis)
+    meshRef.current.position.y = position[1] + Math.sin(time * 0.5) * 0.2;
+    wireframeRef.current.position.y = position[1] + Math.sin(time * 0.5) * 0.2;
+
+    // Mouse follow rotation (spring interpolation)
+    targetRotation.current.x = mouseRef.current.y * 0.4;
+    targetRotation.current.y = mouseRef.current.x * 0.4;
+
+    // Combine floating, mouse-move, and scroll-induced rotation
+    const scrollFactor = scrollY * 0.002;
+    
+    // Animate mesh
+    meshRef.current.rotation.x += (targetRotation.current.x - meshRef.current.rotation.x) * 0.05 + 0.001;
+    meshRef.current.rotation.y += (targetRotation.current.y - meshRef.current.rotation.y) * 0.05 + scrollFactor * 0.01;
+    meshRef.current.rotation.z = time * 0.05 + scrollFactor;
+
+    // Animate wireframe
+    wireframeRef.current.rotation.x += (targetRotation.current.x - wireframeRef.current.rotation.x) * 0.05 + 0.001;
+    wireframeRef.current.rotation.y += (targetRotation.current.y - wireframeRef.current.rotation.y) * 0.05 + scrollFactor * 0.01;
+    wireframeRef.current.rotation.z = time * 0.05 + scrollFactor;
+  });
+
+  return (
+    <group position={[position[0], 0, position[2]]} scale={scale}>
+      {/* Glass Torus (Refractive geometry) */}
+      <mesh ref={meshRef} castShadow receiveShadow>
+        <torusGeometry args={[1.1, 0.35, 32, 64]} />
+        <meshPhysicalMaterial
+          color="#a5f3fc"
+          emissive="#0044cc"
+          emissiveIntensity={0.2}
+          roughness={0.05}
+          metalness={0.05}
+          clearcoat={1.0}
+          clearcoatRoughness={0.05}
+          transmission={0.9}
+          thickness={1.2}
+          ior={1.5}
+        />
+      </mesh>
+
+      {/* Outer technical wireframe ring */}
+      <mesh ref={wireframeRef}>
+        <torusGeometry args={[1.2, 0.36, 12, 24]} />
+        <meshBasicMaterial
+          color="#0066ff"
+          wireframe={true}
+          transparent={true}
+          opacity={0.12}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+export default function ThreeScene() {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center bg-background -z-10 pointer-events-none">
+        <div className="relative w-48 h-48 rounded-full border border-accent/20 bg-accent-glow blur-xl animate-pulse" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="absolute inset-0 bg-background -z-10 overflow-hidden pointer-events-none">
+      {/* Background ambient lighting/glow */}
+      <div className="absolute top-[30%] right-[10%] w-[35rem] h-[35rem] rounded-full bg-accent-glow blur-[140px] pointer-events-none opacity-40"></div>
+      
+      <Canvas
+        camera={{ position: [0, 0, 5], fov: 45 }}
+        gl={{ antialias: true, alpha: true }}
+        className="pointer-events-none"
+      >
+        <ambientLight intensity={0.6} />
+        <directionalLight position={[10, 10, 5]} intensity={1.5} color="#ffffff" />
+        <pointLight position={[-10, -10, -5]} intensity={1.2} color="#0066ff" />
+        <GlassTorus />
+      </Canvas>
+    </div>
+  );
+}
